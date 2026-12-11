@@ -1,0 +1,21 @@
+--- a/component/common/network/lwip/lwip_v2.0.2/port/realtek/freertos/ethernetif.c
++++ b/component/common/network/lwip/lwip_v2.0.2/port/realtek/freertos/ethernetif.c
+@@ -222,6 +222,10 @@
+ 
+ 
+ /* Refer to eCos eth_drv_recv to do similarly in ethernetif_input */
++/* TYZB1 (tyzb1-v1.0): Wi-Fi RX frames dropped because
++ * PBUF_POOL was empty, read by gw_prov/gw_ota.c for /ota/status. */
++volatile u32_t gw_eth_rx_nopbuf;
++
+ void ethernetif_recv(struct netif *netif, int total_len)
+ {
+ 	struct eth_drv_sg sg_list[MAX_ETH_DRV_SG];
+@@ -245,6 +249,7 @@
+ 	// Allocate buffer to store received packet
+ 	p = pbuf_alloc(PBUF_RAW, total_len, PBUF_POOL);
+ 	if (p == NULL) {
++		++gw_eth_rx_nopbuf;
+ 		printf("\n\rCannot allocate pbuf to receive packet");
+ 		return;
+ 	}

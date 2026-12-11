@@ -1,0 +1,23 @@
+# Local only: dumps, logs, identifiers, keys, third-party code and binaries
+logs/
+dumps/
+firmware/
+tools/vendor/
+tools/third-party/
+.codex/
+__pycache__/
+*.bin
+*.part
+*.gbl
+.env
+*.key
+*.pem
+hardware/photos/
+build/
+fw/tests/glue-host/test_glue
+*.log
+*.bin.json
+*.zip
+.venv/
+
+flash-plan/

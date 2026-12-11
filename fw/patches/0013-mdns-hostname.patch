@@ -1,0 +1,19 @@
+--- a/component/common/network/mDNS/mDNSPlatform.c
++++ b/component/common/network/mDNS/mDNSPlatform.c
+@@ -30,13 +30,11 @@
+ 
+ // Mandatory function to get hostname
+ // called when mDNS initialization
++// TYZB1: <GW_MDNS_HOSTNAME>.local (gw_prov/gw_mdns.c), not "ameba".
++extern char *gw_mdns_hostname(void);
+ char *mDNSPlatformHostname(void)
+ {
+-#if LWIP_NETIF_HOSTNAME
+-	return (char *) xnetif[0].hostname;
+-#else
+-	return "ameba";
+-#endif
++	return gw_mdns_hostname();
+ }
+ 
+ /*-----------------------------------------------------------------------*/

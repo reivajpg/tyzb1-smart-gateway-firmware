@@ -1,0 +1,36 @@
+--- a/component/common/example/socket_tcp_trx/gateway_diag.c
++++ b/component/common/example/socket_tcp_trx/gateway_diag.c
+@@ -63,7 +63,9 @@
+ static const char *const event_names[GW_DIAG_EVENT_COUNT] = {
+     "app_start", "network_start", "uart_ready", "bridge_start",
+     "bridge_listen", "bridge_connect", "bridge_disconnect", "bridge_error",
+-    "tx_exit", "rx_exit", "task_error", "network_state", "log_listen", "log_error", "network_ready"
++    "tx_exit", "rx_exit", "task_error", "network_state", "log_listen", "log_error", "network_ready",
++    "ota_start", "ota_header_ok", "ota_erase", "ota_write", "ota_verify_ok", "ota_switch",
++    "ota_reboot", "ota_rejected", "ota_verify_failed", "ota_failed", "reboot_request"
+ };
+ 
+ static const char *const counter_names[GW_DIAG_COUNTER_COUNT] = {
+--- a/component/common/example/socket_tcp_trx/gateway_diag.h
++++ b/component/common/example/socket_tcp_trx/gateway_diag.h
+@@ -19,6 +19,20 @@
+     GW_DIAG_LOG_LISTEN,
+     GW_DIAG_LOG_ERROR,
+     GW_DIAG_NETWORK_READY,
++    /* TYZB1 LAN OTA (gw_prov/gw_ota.c). Values: KiB for erase/write
++     * progress and image size, the server port for ota_start, the positive
++     * magnitude of the GW_OTA_ERR_* code for rejected/failed events. */
++    GW_DIAG_OTA_START,
++    GW_DIAG_OTA_HEADER_OK,
++    GW_DIAG_OTA_ERASE,
++    GW_DIAG_OTA_WRITE,
++    GW_DIAG_OTA_VERIFY_OK,
++    GW_DIAG_OTA_SWITCH,
++    GW_DIAG_OTA_REBOOT,
++    GW_DIAG_OTA_REJECTED,
++    GW_DIAG_OTA_VERIFY_FAILED,
++    GW_DIAG_OTA_FAILED,
++    GW_DIAG_REBOOT_REQUEST,
+     GW_DIAG_EVENT_COUNT
+ };
+ 

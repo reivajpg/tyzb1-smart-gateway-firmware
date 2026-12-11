@@ -1,0 +1,307 @@
+--- a/component/common/example/socket_tcp_trx/example_socket_tcp_trx_1.c
++++ b/component/common/example/socket_tcp_trx/example_socket_tcp_trx_1.c
+@@ -9,8 +9,11 @@
+ #include "serial_api.h"
+ #include "serial_ex_api.h"
+ 
+-#include "gpio_api.h"   // mbed
+ #include "gateway_diag.h"
++#include "gw_prov/gw_led.h"
++#include "gw_prov/gw_prov.h"
++#include "gw_prov/gw_prov_config.h"
++#include "gw_prov/gw_zigbee.h"
+ 
+ extern struct netif xnetif[NET_IF_NUM];
+ 
+@@ -20,15 +23,13 @@
+ #define BRIDGE_KEEPALIVE_INTERVAL_SEC  10
+ #define BRIDGE_KEEPALIVE_COUNT         3
+ 
+-#define UART_TX    	_PA_18	//UART0  TX
+-#define UART_RX    	_PA_19	//UART0  RX
+-#define UART_RTS  	_PA_16	//UART0  RTS
+-#define UART_CTS   	_PA_17	//UART0  CTS
+-#define LED_BLUE    _PB_22 	//Blue LED
+-
+-gpio_t led_blue;
++/* TYZB1: UART pins, radio reset and LEDs are owned by gw_zigbee.c and
++ * gw_led.c; the bridge follows the STA address published by gw_prov.c. */
++#define BRIDGE_REBIND_RETRY_MS 1000
+ 
+ static int tx_exit = 0, rx_exit = 0;
++/* Set when the STA address changed: the client threads leave their loops. */
++static volatile int bridge_kick = 0;
+ //static _Sema tcp_tx_rx_sema;
+ static _sema tcp_tx_rx_sema;
+ 
+@@ -49,7 +50,7 @@
+     /* serial_putc may wait indefinitely for writable/flow-control state.
+      * This marker describes the API wait; it does not sample the CTS pin. */
+     gateway_diag_task_state(GW_DIAG_ROLE_RX, GW_DIAG_STATE_UART_WRITE);
+-    for (i=0;i<count;i++) {
++    for (i=0;i<(unsigned int)count;i++) {
+         serial_putc(sobj, ((char *)data)[i]);
+         gateway_diag_task_progress(GW_DIAG_ROLE_RX);
+     }
+@@ -66,7 +67,6 @@
+ 	unsigned char buffer[1024];
+ 	gateway_diag_task_start(GW_DIAG_ROLE_TX);
+ 	memset(buffer, 0, sizeof(buffer));
+-	gpio_write(&led_blue, 1); // turn on blue LED
+ 	printf("\n%s start\n", __FUNCTION__);
+ 
+ 	while(1) {
+@@ -80,7 +80,7 @@
+         // if there is more in the pipe
+         int i = 0;
+         int j = 0;
+-        for (i=0;i<sizeof(buffer);i++){
++        for (i=0;i<(int)sizeof(buffer);i++){
+             if (serial_readable(&sobj))
+             {
+                 gateway_diag_task_state(GW_DIAG_ROLE_TX, GW_DIAG_STATE_UART_SEM);
+@@ -105,7 +105,7 @@
+             }
+             printf("\n");
+ #endif
+-            if (j<sizeof(buffer)){
++            if (j<(int)sizeof(buffer)){
+                 gateway_diag_task_state(GW_DIAG_ROLE_TX, GW_DIAG_STATE_TCP_SEM);
+                 rtw_down_sema(&tcp_tx_rx_sema);
+                 gateway_diag_task_state(GW_DIAG_ROLE_TX, GW_DIAG_STATE_TCP_SEND);
+@@ -146,7 +146,6 @@
+ 	}
+ 
+ exit:
+-	gpio_write(&led_blue, 0); // turn off blue LED
+ 	printf("\n%s exit\n", __FUNCTION__);
+ 	gateway_diag_event(GW_DIAG_TX_EXIT, exit_reason);
+ 	gateway_diag_task_stop(GW_DIAG_ROLE_TX);
+@@ -160,7 +159,6 @@
+ 	unsigned long exit_reason = 0;
+ 	unsigned char buffer[1024];
+ 	gateway_diag_task_start(GW_DIAG_ROLE_RX);
+-	gpio_write(&led_blue, 1); // turn on blue LED
+ 	printf("\n%s start\n", __FUNCTION__);
+ 
+ 	while(1) {
+@@ -169,6 +167,10 @@
+ 
+         gateway_diag_task_heartbeat(GW_DIAG_ROLE_RX);
+         gateway_diag_task_state(GW_DIAG_ROLE_RX, GW_DIAG_STATE_IDLE);
++        if (bridge_kick) {
++            exit_reason = 4; /* STA address changed */
++            goto exit;
++        }
+         gateway_diag_task_state(GW_DIAG_ROLE_RX, GW_DIAG_STATE_TCP_SEM);
+ 		rtw_down_sema(&tcp_tx_rx_sema);
+ 		gateway_diag_task_state(GW_DIAG_ROLE_RX, GW_DIAG_STATE_TCP_RECV);
+@@ -213,7 +215,6 @@
+ 	}
+ 
+ exit:
+-	gpio_write(&led_blue, 0); // turn off blue LED
+ 	printf("\n%s exit\n", __FUNCTION__);
+ 	gateway_diag_event(GW_DIAG_RX_EXIT, exit_reason);
+ 	gateway_diag_task_stop(GW_DIAG_ROLE_RX);
+@@ -221,84 +222,102 @@
+ 	vTaskDelete(NULL);
+ }
+ 
+-static void example_socket_tcp_trx_thread(void *param)
++/* Listener on <STA IP>:80 only. Never 0.0.0.0: the setup page owns <AP IP>:80. */
++static int bridge_listen(uint32_t ip_be)
+ {
+-	int server_fd = -1, client_fd = -1;
+-	struct sockaddr_in server_addr, client_addr;
+-	socklen_t client_addr_size;
++	struct sockaddr_in server_addr;
++	int fd;
+ 
+-	gateway_diag_task_start(GW_DIAG_ROLE_BRIDGE);
+-	gateway_diag_event(GW_DIAG_BRIDGE_START, SERVER_PORT);
+-
+-	// Delay to wait for IP by DHCP
+-	int counter = 0;
+-
+-	// Init blue LED
+-	gpio_init(&led_blue, LED_BLUE);
+-	gpio_dir(&led_blue, PIN_OUTPUT);    // Direction: Output
+-	gpio_mode(&led_blue, PullNone);     // No pull
+-
+-	while (counter < 10) {
+-        gateway_diag_task_heartbeat(GW_DIAG_ROLE_BRIDGE);
+-        gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_IDLE);
+-		if (counter % 2 == 0) {
+-			gpio_write(&led_blue, 1); // turn on blue LED
+-		} else {
+-			gpio_write(&led_blue, 0); // turn off blue LED
+-		}
+-		counter++;
+-		gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_DELAY);
+-		vTaskDelay(500);
+-	}
+-
+-	printf("\nExample: socket tx/rx 1\n");
+-	// gpio_write(&led_blue, 1); // uncomment to turn on blue LED permanently
+-
+-	gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_NETWORK_WAIT);
+-	while (wifi_is_ready_to_transceive(RTW_STA_INTERFACE) != RTW_SUCCESS ||
+-	       ip_addr_get_ip4_u32(netif_ip_addr4(&xnetif[0])) == 0) {
+-		gateway_diag_task_heartbeat(GW_DIAG_ROLE_BRIDGE);
+-		vTaskDelay(pdMS_TO_TICKS(100));
+-	}
+ 	gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_TCPIP);
+-	server_fd = socket(AF_INET, SOCK_STREAM, 0);
+-	if (server_fd < 0) {
++	fd = socket(AF_INET, SOCK_STREAM, 0);
++	if (fd < 0) {
+ 		gateway_diag_event(GW_DIAG_BRIDGE_ERROR, 1);
+-		goto exit;
++		return -1;
+ 	}
++	memset(&server_addr, 0, sizeof(server_addr));
+ 	server_addr.sin_family = AF_INET;
+ 	server_addr.sin_port = htons(SERVER_PORT);
+-	/* Keep the Zigbee bridge on the station LAN; the setup AP owns its
+-	 * separate HTTP listener on the AP interface. */
+-	server_addr.sin_addr.s_addr = ip_addr_get_ip4_u32(netif_ip_addr4(&xnetif[0]));
+-
+-	if(bind(server_fd, (struct sockaddr *) &server_addr, sizeof(server_addr)) != 0) {
++	server_addr.sin_addr.s_addr = ip_be;
++	if (bind(fd, (struct sockaddr *) &server_addr, sizeof(server_addr)) != 0) {
+ 		gateway_diag_event(GW_DIAG_BRIDGE_ERROR, 2);
+ 		printf("ERROR: bind\n");
+-		goto exit;
++		close(fd);
++		return -1;
+ 	}
+-
+-	if(listen(server_fd, LISTEN_QLEN) != 0) {
++	if (listen(fd, LISTEN_QLEN) != 0) {
+ 		gateway_diag_event(GW_DIAG_BRIDGE_ERROR, 3);
+ 		printf("ERROR: listen\n");
+-		goto exit;
++		close(fd);
++		return -1;
+ 	}
+-
+ 	gateway_diag_event(GW_DIAG_BRIDGE_LISTEN, SERVER_PORT);
++	return fd;
++}
++
++static void bridge_close_client(int *client_fd)
++{
++	gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_TCPIP);
++	/* After an address change the peer is unreachable: reset instead of FIN. */
++	if (!bridge_kick || lwip_abortclose(*client_fd) != 0)
++		close(*client_fd);
++	*client_fd = -1;
++	bridge_kick = 0;
++	rtw_free_sema(&tcp_tx_rx_sema);
++	gw_led_bridge_active(0);
++	gateway_diag_add(GW_DIAG_BRIDGE_DISCONNECTS, 1);
++	gateway_diag_event(GW_DIAG_BRIDGE_DISCONNECT, 0);
++}
++
++static void example_socket_tcp_trx_thread(void *param)
++{
++	int server_fd = -1, client_fd = -1;
++	uint32_t bound_ip = 0;
++	struct sockaddr_in client_addr;
++	socklen_t client_addr_size;
++	(void)param;
++
++	gateway_diag_task_start(GW_DIAG_ROLE_BRIDGE);
++	gateway_diag_event(GW_DIAG_BRIDGE_START, SERVER_PORT);
++
++	/* Stock TYZB1 normal start: PB4 high, PA28 reset pulse, then UART0. */
++	gateway_diag_event(GW_DIAG_UART_READY, (unsigned long)gw_zigbee_open(&sobj));
++	printf("\nzigbee bridge: " GW_BOARD_ID " UART0 <-> STA TCP :80\n");
++
+ 	while(1) {
+ 		fd_set readable;
+ 		struct timeval timeout = { .tv_sec = 0, .tv_usec = 200000 };
++		uint32_t sta_ip;
+ 		int selected;
+ 
+ 		gateway_diag_task_heartbeat(GW_DIAG_ROLE_BRIDGE);
+-		if (client_fd >= 0 && tx_exit && rx_exit) {
+-			gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_TCPIP);
+-			close(client_fd);
+-			client_fd = -1;
+-			rtw_free_sema(&tcp_tx_rx_sema);
+-			gateway_diag_add(GW_DIAG_BRIDGE_DISCONNECTS, 1);
+-			gateway_diag_event(GW_DIAG_BRIDGE_DISCONNECT, 0);
++		if (client_fd >= 0 && tx_exit && rx_exit)
++			bridge_close_client(&client_fd);
++
++		/* Follow the STA address: (re)bind when it appears or changes. An
++		 * address of 0 (offline) keeps the old listener until it is known. */
++		sta_ip = gw_prov_sta_ip();
++		if (sta_ip != 0 && sta_ip != bound_ip) {
++			if (server_fd >= 0) {
++				gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_TCPIP);
++				close(server_fd);
++				server_fd = -1;
++				if (client_fd >= 0)
++					bridge_kick = 1;
++			}
++			server_fd = bridge_listen(sta_ip);
++			bound_ip = server_fd >= 0 ? sta_ip : 0;
++			if (server_fd < 0) {
++				gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_DELAY);
++				vTaskDelay(pdMS_TO_TICKS(BRIDGE_REBIND_RETRY_MS));
++				continue;
++			}
+ 		}
++		if (server_fd < 0) {
++			gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_NETWORK_WAIT);
++			vTaskDelay(pdMS_TO_TICKS(100));
++			continue;
++		}
++
+ 		FD_ZERO(&readable);
+ 		FD_SET(server_fd, &readable);
+ 		gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE,
+@@ -330,7 +349,9 @@
+ 		client_fd = incoming_fd;
+ 		gateway_diag_add(GW_DIAG_BRIDGE_CONNECTIONS, 1);
+ 		gateway_diag_event(GW_DIAG_BRIDGE_CONNECT, 0);
++		gw_led_bridge_active(1);
+ 		rtw_init_sema(&tcp_tx_rx_sema, 1);
++		bridge_kick = 0;
+ 		tx_exit = 0;
+ 		rx_exit = 0;
+ 
+@@ -345,27 +366,14 @@
+ 			rx_exit = 1;
+ 		}
+ 	}
+-
+-exit:
+-	gateway_diag_task_state(GW_DIAG_ROLE_BRIDGE, GW_DIAG_STATE_TCPIP);
+-	close(server_fd);
+-	gateway_diag_task_stop(GW_DIAG_ROLE_BRIDGE);
+-	vTaskDelete(NULL);
+ }
+ 
+ void example_socket_tcp_trx_1(void)
+ {
+ 	gateway_diag_start();
+-	sobj.uart_idx = 0;
+-
+-    // mbed uart test
+-    rtw_init_sema(&uart_tx_rx_sema, 1);
+-    serial_init(&sobj,UART_TX,UART_RX);
+-    serial_baud(&sobj,115200);
+-    serial_format(&sobj, 8, ParityNone, 1);
+-	serial_rx_fifo_level(&sobj, FifoLvHalf);
+-	serial_set_flow_control(&sobj, FlowControlRTSCTS, UART_RTS, UART_CTS);    // Pin assignment is ignored
+-	gateway_diag_boot_event(GW_DIAG_UART_READY, 115200);
++	rtw_init_sema(&uart_tx_rx_sema, 1);
++	/* The radio reset and UART open moved into the bridge task (they need
++	 * vTaskDelay for the 100 ms reset pulse). */
+ 	if(xTaskCreate(example_socket_tcp_trx_thread, ((const char*)"example_socket_tcp_trx_thread"), 1024, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
+ 		gateway_diag_boot_event(GW_DIAG_TASK_ERROR, 3);
+ 		printf("\n\r%s xTaskCreate(example_socket_tcp_trx_thread) failed", __FUNCTION__);

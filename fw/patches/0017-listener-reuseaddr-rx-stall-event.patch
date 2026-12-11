@@ -1,0 +1,55 @@
+--- a/component/common/example/socket_tcp_trx/example_socket_tcp_trx_1.c
++++ b/component/common/example/socket_tcp_trx/example_socket_tcp_trx_1.c
+@@ -234,6 +234,14 @@
+ 		gateway_diag_event(GW_DIAG_BRIDGE_ERROR, 1);
+ 		return -1;
+ 	}
++	/* TYZB1 (tyzb1-v1.0): connections this side closed stay in
++	 * TIME_WAIT for 2*TCP_MSL (120 s) and blocked a rebind to the same
++	 * address after a STA rejoin. lwipopts.h has SO_REUSE 1. */
++	{
++		int reuse = 1;
++
++		(void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
++	}
+ 	memset(&server_addr, 0, sizeof(server_addr));
+ 	server_addr.sin_family = AF_INET;
+ 	server_addr.sin_port = htons(SERVER_PORT);
+--- a/component/common/example/socket_tcp_trx/gateway_diag.c
++++ b/component/common/example/socket_tcp_trx/gateway_diag.c
+@@ -70,7 +70,8 @@
+     "boot_trial_timeout", "boot_test_armed", "boot_rolled_back", "watchdog_on", "watchdog_test",
+     "mdns_up", "mdns_error",
+     "ap_open", "ap_close", "ap_fail", "sta_channel", "sta_joined", "sta_link_lost",
+-    "wifi_drop_test", "boot_cut", "ota_pool_min", "ota_rx_nopbuf"
++    "wifi_drop_test", "boot_cut", "ota_pool_min", "ota_rx_nopbuf",
++    "sta_rx_stall"
+ };
+ 
+ static const char *const counter_names[GW_DIAG_COUNTER_COUNT] = {
+@@ -448,9 +449,13 @@
+ {
+     int fd = socket(AF_INET, SOCK_STREAM, 0);
+     int nonblock = 1;
++    int reuse = 1;
+     struct sockaddr_in address;
+     if (fd < 0)
+         return -1;
++    /* TYZB1 (tyzb1-v1.0): a recreated listener must not wait for
++     * the TIME_WAIT of closed log connections (2*TCP_MSL). */
++    (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+     memset(&address, 0, sizeof(address));
+     address.sin_family = AF_INET;
+     address.sin_port = htons(DIAG_PORT);
+--- a/component/common/example/socket_tcp_trx/gateway_diag.h
++++ b/component/common/example/socket_tcp_trx/gateway_diag.h
+@@ -67,6 +67,9 @@
+     GW_DIAG_BOOT_CUT,
+     GW_DIAG_OTA_POOL_MIN,
+     GW_DIAG_OTA_RX_NOPBUF,
++    /* tyzb1-v1.0: the STA received nothing for this many seconds
++     * after a STA <-> STA+AP mode switch; the manager rejoins. */
++    GW_DIAG_STA_RX_STALL,
+     GW_DIAG_EVENT_COUNT
+ };
+ 

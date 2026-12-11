@@ -1,0 +1,39 @@
+--- a/component/common/example/socket_tcp_trx/gateway_diag.c
++++ b/component/common/example/socket_tcp_trx/gateway_diag.c
+@@ -65,7 +65,10 @@
+     "bridge_listen", "bridge_connect", "bridge_disconnect", "bridge_error",
+     "tx_exit", "rx_exit", "task_error", "network_state", "log_listen", "log_error", "network_ready",
+     "ota_start", "ota_header_ok", "ota_erase", "ota_write", "ota_verify_ok", "ota_switch",
+-    "ota_reboot", "ota_rejected", "ota_verify_failed", "ota_failed", "reboot_request"
++    "ota_reboot", "ota_rejected", "ota_verify_failed", "ota_failed", "reboot_request",
++    "boot_unmanaged", "boot_pending", "boot_confirmed", "boot_rollback", "boot_no_fallback",
++    "boot_trial_timeout", "boot_test_armed", "boot_rolled_back", "watchdog_on", "watchdog_test",
++    "mdns_up", "mdns_error"
+ };
+ 
+ static const char *const counter_names[GW_DIAG_COUNTER_COUNT] = {
+--- a/component/common/example/socket_tcp_trx/gateway_diag.h
++++ b/component/common/example/socket_tcp_trx/gateway_diag.h
+@@ -33,6 +33,22 @@
+     GW_DIAG_OTA_VERIFY_FAILED,
+     GW_DIAG_OTA_FAILED,
+     GW_DIAG_REBOOT_REQUEST,
++    /* TYZB1 boot confirmation and rollback (gw_prov/gw_boot.c).
++     * boot_*: value = trial boots of the running image (boot_no_fallback:
++     * the positive magnitude of the GW_BOOT_ERR_* code). watchdog_on: the
++     * timeout in seconds. mdns_*: the service port, or the error code. */
++    GW_DIAG_BOOT_UNMANAGED,
++    GW_DIAG_BOOT_PENDING,
++    GW_DIAG_BOOT_CONFIRMED,
++    GW_DIAG_BOOT_ROLLBACK,
++    GW_DIAG_BOOT_NO_FALLBACK,
++    GW_DIAG_BOOT_TRIAL_TIMEOUT,
++    GW_DIAG_BOOT_TEST_ARMED,
++    GW_DIAG_BOOT_ROLLED_BACK,
++    GW_DIAG_WATCHDOG_ON,
++    GW_DIAG_WATCHDOG_TEST,
++    GW_DIAG_MDNS_UP,
++    GW_DIAG_MDNS_ERROR,
+     GW_DIAG_EVENT_COUNT
+ };
+ 

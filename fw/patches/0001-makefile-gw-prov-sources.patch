@@ -1,0 +1,27 @@
+--- a/project/realtek_amebaD_va0_example/GCC-RELEASE/project_hp/asdk/make/utilities_example/Makefile
++++ b/project/realtek_amebaD_va0_example/GCC-RELEASE/project_hp/asdk/make/utilities_example/Makefile
+@@ -92,6 +92,23 @@
+ CSRC += $(DIR)/httpd/example_httpd.c
+ CSRC += $(DIR)/httpd/example_httpc.c
+-CSRC += $(DIR)/ota_http/example_ota_http.c
++# TYZB1 provisioning
++CSRC += $(DIR)/gw_prov/gw_prov.c
++CSRC += $(DIR)/gw_prov/gw_prov_sdk.c
++CSRC += $(DIR)/gw_prov/gw_prov_lwip_dns.c
++CSRC += $(DIR)/gw_prov/gw_led.c
++CSRC += $(DIR)/gw_prov/gw_zigbee.c
++CSRC += $(DIR)/gw_prov/gw_prov_fsm.c
++CSRC += $(DIR)/gw_prov/gw_prov_button.c
++CSRC += $(DIR)/gw_prov/gw_prov_record.c
++CSRC += $(DIR)/gw_prov/gw_prov_save.c
++CSRC += $(DIR)/gw_prov/gw_prov_http.c
++CSRC += $(DIR)/gw_prov/gw_prov_dns.c
++CSRC += $(DIR)/gw_prov/gw_prov_ota.c
++CSRC += $(DIR)/gw_prov/gw_prov_ota_writer.c
++CSRC += $(DIR)/gw_prov/gw_ota.c
++CSRC += $(DIR)/gw_prov/gw_prov_boot.c
++CSRC += $(DIR)/gw_prov/gw_boot.c
++CSRC += $(DIR)/gw_prov/gw_mdns.c
+ #CSRC += $(DIR)/ota_https/example_ota_https.c
+ CSRC += $(DIR)/ota_sdcard/example_ota_sdcard.c
+ CSRC += $(DIR)/dct/example_dct.c

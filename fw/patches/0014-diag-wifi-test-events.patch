@@ -1,0 +1,40 @@
+--- a/component/common/example/socket_tcp_trx/gateway_diag.c
++++ b/component/common/example/socket_tcp_trx/gateway_diag.c
+@@ -68,7 +68,9 @@
+     "ota_reboot", "ota_rejected", "ota_verify_failed", "ota_failed", "reboot_request",
+     "boot_unmanaged", "boot_pending", "boot_confirmed", "boot_rollback", "boot_no_fallback",
+     "boot_trial_timeout", "boot_test_armed", "boot_rolled_back", "watchdog_on", "watchdog_test",
+-    "mdns_up", "mdns_error"
++    "mdns_up", "mdns_error",
++    "ap_open", "ap_close", "ap_fail", "sta_channel", "sta_joined", "sta_link_lost",
++    "wifi_drop_test", "boot_cut", "ota_pool_min", "ota_rx_nopbuf"
+ };
+ 
+ static const char *const counter_names[GW_DIAG_COUNTER_COUNT] = {
+--- a/component/common/example/socket_tcp_trx/gateway_diag.h
++++ b/component/common/example/socket_tcp_trx/gateway_diag.h
+@@ -49,6 +49,24 @@
+     GW_DIAG_WATCHDOG_TEST,
+     GW_DIAG_MDNS_UP,
+     GW_DIAG_MDNS_ERROR,
++    /* TYZB1 Wi-Fi test hooks and OTA evidence (tyzb1-v1.0,
++     * gw_prov/gw_prov.c, gw_ota.c, gw_boot.c). ap_open: the AP channel;
++     * sta_channel and sta_joined: the STA channel (0 unknown); ap_fail: the
++     * positive magnitude of the AP start error (6 = STA on a DFS channel);
++     * boot_cut: the rollback step K after which the test resets;
++     * ota_pool_min: fewest free PBUF_POOL buffers during the download
++     * (65535 = not sampled); ota_rx_nopbuf: RX frames dropped for lack of a
++     * pbuf during the update. ap_close, sta_link_lost, wifi_drop_test: 0. */
++    GW_DIAG_AP_OPEN,
++    GW_DIAG_AP_CLOSE,
++    GW_DIAG_AP_FAIL,
++    GW_DIAG_STA_CHANNEL,
++    GW_DIAG_STA_JOINED,
++    GW_DIAG_STA_LINK_LOST,
++    GW_DIAG_WIFI_DROP_TEST,
++    GW_DIAG_BOOT_CUT,
++    GW_DIAG_OTA_POOL_MIN,
++    GW_DIAG_OTA_RX_NOPBUF,
+     GW_DIAG_EVENT_COUNT
+ };
+ 

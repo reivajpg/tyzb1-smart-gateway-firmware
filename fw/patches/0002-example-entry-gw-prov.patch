@@ -1,0 +1,30 @@
+--- a/component/common/example/example_entry.c
++++ b/component/common/example/example_entry.c
+@@ -13,6 +13,7 @@
+ #include <platform_opts_bt.h>
+ #endif
+ #include "main.h"
++#include "gw_prov/gw_prov.h"
+ 
+ #if ATCMD_VER == ATVER_2
+ #include "flash_api.h"
+@@ -446,6 +447,9 @@
+ 		example_wlan_fast_connect();
+ 	}
+ #endif
++	/* TYZB1: the provisioning manager owns Wi-Fi. Replace the fast-connect
++	 * hooks so the stale stock bytes at FAST_RECONNECT_DATA are never used. */
++	gw_prov_install_hooks();
+ #if defined(CONFIG_JD_SMART) && CONFIG_JD_SMART
+ 	example_jdsmart_init();
+ #endif
+@@ -514,6 +518,9 @@
+ 	example_nonblock_connect();
+ #endif
+ 
++	/* TYZB1: provisioning manager, LEDs and button before the bridge. */
++	gw_prov_start();
++
+ #if defined(CONFIG_EXAMPLE_SOCKET_TCP_TRX) && (CONFIG_EXAMPLE_SOCKET_TCP_TRX == 1)
+ 	example_socket_tcp_trx_1();
+ #elif defined(CONFIG_EXAMPLE_SOCKET_TCP_TRX) && (CONFIG_EXAMPLE_SOCKET_TCP_TRX == 2)

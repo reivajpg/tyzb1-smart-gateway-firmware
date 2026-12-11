@@ -1,0 +1,22 @@
+--- a/component/common/network/lwip/lwip_v2.0.2/port/realtek/freertos/ethernetif.c
++++ b/component/common/network/lwip/lwip_v2.0.2/port/realtek/freertos/ethernetif.c
+@@ -225,6 +225,10 @@
+ /* TYZB1 (tyzb1-v1.0): Wi-Fi RX frames dropped because
+  * PBUF_POOL was empty, read by gw_prov/gw_ota.c for /ota/status. */
+ volatile u32_t gw_eth_rx_nopbuf;
++/* TYZB1 (tyzb1-v1.0): frames the driver handed up on the STA
++ * interface (xnetif[0]), read by gw_prov after a STA <-> STA+AP mode
++ * switch to tell a working link from a silent one. */
++volatile u32_t gw_eth_rx_sta_frames;
+ 
+ void ethernetif_recv(struct netif *netif, int total_len)
+ {
+@@ -235,6 +239,8 @@
+ 	if(!rltk_wlan_running(netif_get_idx(netif)))
+ 		return;
+ #endif
++	if (netif_get_idx(netif) == 0)
++		++gw_eth_rx_sta_frames;
+ 
+ #if CONFIG_BRIDGE
+ 	if (get_bridge_portnum() != (NET_IF_NUM - 1)) {

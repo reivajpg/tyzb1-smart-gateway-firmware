@@ -1,0 +1,29 @@
+--- a/component/common/api/at_cmd/atcmd_wifi.c
++++ b/component/common/api/at_cmd/atcmd_wifi.c
+@@ -547,6 +547,7 @@
+ 			wifi_show_setting((const char*)ifname[i],&setting);
+ #if defined(CONFIG_INIC_CMD_RSP) && CONFIG_INIC_CMD_RSP
+ 			if(info){
++				memset(setting.password, 0, sizeof(setting.password));
+ 				memcpy(info+info_sz, (void *)&setting, sizeof(rtw_wifi_setting_t));
+ 				info_sz += sizeof(rtw_wifi_setting_t);
+ 			}
+@@ -685,7 +686,8 @@
+ 		ret = RTW_BADARG;
+ 		goto exit;
+ 	}	
+-	printf("[ATW1]: _AT_WLAN_SET_PASSPHRASE_ [%s]\n\r", (char*)arg); 
++	/* TYZB1: never echo the passphrase to the console. */
++	printf("[ATW1]: _AT_WLAN_SET_PASSPHRASE_ set\n\r");
+ 
+ 	strncpy((char *)password, (char*)arg, sizeof(password));	
+ 	wifi.password = password;
+@@ -756,7 +758,7 @@
+     strncpy((char *)password, (char*)arg, sizeof(password));
+     ap.password = password;
+     ap.password_len = strlen((char*)arg);
+-    printf("[ATW4]: _AT_WLAN_AP_SET_SEC_KEY_ [%s]\n\r", ap.password);
++    printf("[ATW4]: _AT_WLAN_AP_SET_SEC_KEY_ set\n\r");
+ exit:
+ #if defined(CONFIG_INIC_CMD_RSP) && CONFIG_INIC_CMD_RSP
+     inic_c2h_msg("ATW4", ret, NULL, 0);

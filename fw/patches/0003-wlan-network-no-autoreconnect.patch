@@ -1,0 +1,14 @@
+--- a/component/common/api/network/src/wlan_network.c
++++ b/component/common/api/network/src/wlan_network.c
+@@ -57,8 +57,9 @@
+ #if CONFIG_WLAN
+ 	wifi_on(RTW_MODE_STA);
+ #if CONFIG_AUTO_RECONNECT
+-	//setup reconnection flag
+-	wifi_set_autoreconnect(1);
++	/* TYZB1: the provisioning manager reconnects with its own unbounded
++	 * backoff; the SDK FINITE policy would also race its joins. */
++	wifi_set_autoreconnect(RTW_AUTORECONNECT_DISABLE);
+ #endif
+ 	printf("\n\r%s(%d), Available heap 0x%x", __FUNCTION__, __LINE__, xPortGetFreeHeapSize());	
+ #endif

@@ -1,0 +1,19 @@
+--- a/component/common/example/socket_tcp_trx/gateway_diag.c
++++ b/component/common/example/socket_tcp_trx/gateway_diag.c
+@@ -7,6 +7,7 @@
+ 
+ extern struct netif xnetif[NET_IF_NUM];
+ #include "gateway_diag.h"
++#include "gw_prov/gw_prov_config.h"
+ 
+ #define DIAG_PORT 81
+ #define DIAG_HISTORY 32U
+@@ -419,6 +420,8 @@
+     line_text(&output, "gateway_diag version=3 port=81");
+     line_field(&output, "tick_hz", (unsigned long)configTICK_RATE_HZ);
+     line_text(&output, " history=32 early=8 scope=application netif_bits=sta_up:1,sta_link:2,sta_ip:4,ap_up:8,ap_link:16,ap_ip:32");
++    /* TYZB1 identity, appended so existing field parsing is unchanged. */
++    line_text(&output, " board=" GW_BOARD_ID " fw=" GW_PROV_FW_VERSION " host=" GW_PROV_HOSTNAME);
+     return line_finish(&output);
+ }
+ 
