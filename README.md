@@ -1,5 +1,22 @@
 # TYZB1 Smart Gateway open firmware
 
+> **About this fork:** this fork targets a different carrier board
+> than upstream. Upstream was developed and hardware-validated on the
+> TYZB1 PCB silkscreened `JZZWG-TY2.0`; **this fork is for the
+> `FL-S211-V1.1` PCB** pictured below, which carries the same Tuya
+> WBRG1 (RTL8721CSM) Wi-Fi module and ZS3L (EFR32MG21) Zigbee module
+> but may wire the ZS3L reset/boot lines, button and LEDs to
+> different WBRG1 pins. Board adaptation, pin-verification status
+> and procedure live in
+> [hardware/fl-s211-v1.1.md](hardware/fl-s211-v1.1.md) on the
+> `fl-s211-v1.1` branch. **Do not flash the FL-S211-V1.1 with
+> upstream pin defaults until that verification is complete.**
+>
+> ![FL-S211-V1.1 front: WBRG1 and ZS3L modules, USB-C, K1 button](hardware/images/fl-s211-v1.1-front.jpg)
+>
+> ![FL-S211-V1.1 back: labelled test pads](hardware/images/fl-s211-v1.1-back.jpg)
+
+
 Turn a Tuya-based Smart Gateway into a local Wi-Fi Zigbee coordinator for Home Assistant or Zigbee2MQTT. Firmware `tyzb1-v1.0` runs on the WBRG1 Wi-Fi module, provisions Wi-Fi through a captive portal, and exposes the ZS3L Zigbee radio over TCP.
 
 | Item | Details |
